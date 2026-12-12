@@ -1,0 +1,234 @@
+openapi: 3.0.3
+info:
+  title: Baron Palace Restaurant API
+  version: 1.0.0
+  description: Restaurant menu, ordering, staff, feedback, and table service API.
+servers:
+  - url: http://localhost:3001/api/v1
+tags:
+  - name: Health
+  - name: Auth
+  - name: Menu
+  - name: Tables
+  - name: Orders
+  - name: Feedback
+  - name: Charcoal
+  - name: Admin
+  - name: Sync
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Check API health
+      responses:
+        "200":
+          description: API is available
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in a staff member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        "200": { description: Signed in; response includes a bearer token }
+        "401": { description: Invalid credentials }
+        "429": { description: Too many login attempts }
+  /auth/session:
+    get:
+      tags: [Auth]
+      summary: Get the current staff session
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Current staff session }
+        "401": { description: Missing or invalid token }
+  /menu:
+    get:
+      tags: [Menu]
+      summary: List available menu records
+      responses:
+        "200": { description: Menu items }
+    post:
+      tags: [Menu]
+      summary: Add a menu item
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Menu item created }
+        "401": { description: Authentication required }
+        "403": { description: Admin role required }
+  /menu/{id}:
+    patch:
+      tags: [Menu]
+      summary: Update a menu item
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Menu item updated }
+        "404": { description: Menu item not found }
+    delete:
+      tags: [Menu]
+      summary: Delete a menu item
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Menu item deleted }
+  /tables:
+    get:
+      tags: [Tables]
+      summary: List active tables
+      responses:
+        "200": { description: Active tables }
+    post:
+      tags: [Tables]
+      summary: Create a table
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Table created }
+  /tables/{code}:
+    delete:
+      tags: [Tables]
+      summary: Deactivate a table
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Table deactivated }
+  /orders:
+    get:
+      tags: [Orders]
+      summary: List orders for the authenticated station
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Orders }
+    post:
+      tags: [Orders]
+      summary: Place an order
+      description: Prices and stations are calculated from the current database menu.
+      responses:
+        "201": { description: Order created }
+        "400": { description: Invalid order or unavailable item }
+  /orders/table/{tableCode}/latest:
+    get:
+      tags: [Orders]
+      summary: Get the latest order for a table
+      parameters:
+        - in: path
+          name: tableCode
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Latest order, or null }
+  /orders/{id}/status:
+    patch:
+      tags: [Orders]
+      summary: Update an order's station status
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated order }
+        "403": { description: Staff role is not permitted }
+  /feedback:
+    post:
+      tags: [Feedback]
+      summary: Submit a customer review or issue report
+      responses:
+        "201": { description: Feedback saved }
+    get:
+      tags: [Feedback]
+      summary: List feedback for the admin dashboard
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Feedback records }
+  /feedback/{id}/resolve:
+    patch:
+      tags: [Feedback]
+      summary: Mark a feedback issue resolved or unresolved
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated feedback }
+  /charcoal:
+    post:
+      tags: [Charcoal]
+      summary: Request charcoal service for a table
+      responses:
+        "201": { description: Request created }
+    get:
+      tags: [Charcoal]
+      summary: List charcoal requests
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Charcoal requests }
+  /charcoal/{id}/complete:
+    patch:
+      tags: [Charcoal]
+      summary: Complete a charcoal request
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Completed request }
+  /admin/summary:
+    get:
+      tags: [Admin]
+      summary: Get admin statistics and sales summary
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Summary data }
+  /sync:
+    get:
+      tags: [Sync]
+      summary: Get a customer or staff data snapshot
+      parameters:
+        - in: query
+          name: scope
+          schema: { type: string, enum: [customer, staff] }
+        - in: query
+          name: tableCode
+          schema: { type: string }
+      responses:
+        "200": { description: Snapshot }
+        "401": { description: Staff scope requires authentication }
+    post:
+      tags: [Sync]
+      summary: Submit a supported application action
+      responses:
+        "200": { description: Action completed }
+        "201": { description: Order, feedback, or request created }
+        "400": { description: Invalid action or data }
+        "401": { description: Staff action requires authentication }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
