@@ -9,6 +9,26 @@ describe("restaurant API", () => {
     expect(response.body.data).toEqual({ service: "baron-palace-api", healthy: true });
   });
 
+  it("validates staff login credentials with the account password policy", async () => {
+    const malformedEmail = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: "not-an-email", password: "ValidPassword123" });
+    expect(malformedEmail.status).toBe(400);
+    expect(malformedEmail.body.errors).toContainEqual({
+      field: "email",
+      message: "البريد الإلكتروني غير صالح",
+    });
+
+    const shortPassword = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: "shisha@restaurant.com", password: "short" });
+    expect(shortPassword.status).toBe(400);
+    expect(shortPassword.body.errors).toContainEqual({
+      field: "password",
+      message: "كلمة المرور يجب أن تكون 12 حرفًا على الأقل",
+    });
+  });
+
   it("rejects malformed orders before attempting database access", async () => {
     const response = await request(app)
       .post("/api/v1/orders")
