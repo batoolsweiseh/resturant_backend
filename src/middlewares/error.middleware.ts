@@ -1,4 +1,5 @@
 import { ErrorRequestHandler } from "express";
+import { getDatabaseFailure } from "../utils/database-error";
 
 export interface HttpError extends Error {
   statusCode?: number;
@@ -9,6 +10,16 @@ export interface HttpError extends Error {
 
 export const errorHandler: ErrorRequestHandler = (error: HttpError, _req, res, _next) => {
   void _next;
+  const databaseFailure = getDatabaseFailure(error);
+  if (databaseFailure) {
+    res.status(databaseFailure.statusCode).json({
+      status: "error",
+      code: databaseFailure.code,
+      message: databaseFailure.message,
+    });
+    return;
+  }
+
   const statusCode =
     Number(error.statusCode) ||
     (error.type === "entity.parse.failed" ? 400 : Number(error.status)) ||
