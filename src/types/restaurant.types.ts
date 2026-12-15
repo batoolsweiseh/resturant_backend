@@ -2,6 +2,7 @@ import type { StaffRole } from "./auth.types";
 
 export type Station = "kitchen" | "bar" | "shisha";
 export type OrderStatus = "new" | "preparing" | "ready";
+export type ApprovalStatus = "pending" | "approved";
 export type FeedbackKind = "review" | "report";
 
 export interface MenuItemInput {
@@ -60,6 +61,7 @@ export interface RestaurantOrder {
   totalPrice: number;
   status: OrderStatus;
   stationStatuses: Partial<Record<Station, OrderStatus>>;
+  approvalStatus: ApprovalStatus;
   createdAt: string;
   updatedAt: string;
 }

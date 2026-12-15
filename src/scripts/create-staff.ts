@@ -5,7 +5,7 @@ import { stdin, stdout } from "node:process";
 import { closePool, query } from "../config/database";
 import { StaffRole } from "../types/auth.types";
 
-const roles: StaffRole[] = ["admin", "kitchen", "bar", "shisha"];
+const roles: StaffRole[] = ["admin", "captain", "kitchen", "bar", "shisha"];
 
 function readHiddenPassword(): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -50,7 +50,7 @@ async function main(): Promise<void> {
   try {
     name = (await prompt.question("Staff name: ")).trim();
     email = (await prompt.question("Staff email: ")).trim().toLowerCase();
-    role = (await prompt.question("Role (admin/kitchen/bar/shisha): ")).trim();
+    role = (await prompt.question("Role (admin/captain/kitchen/bar/shisha): ")).trim();
   } finally {
     prompt.close();
   }

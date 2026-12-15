@@ -54,6 +54,11 @@ export const updateOrderStatus = async (req: Request, res: Response) =>
       req as Request & { role: "admin" | Station }
     ),
   });
+export const approveOrder = async (req: Request, res: Response) =>
+  res.json({
+    status: "success",
+    data: await service.approveOrder(String(req.params.id)),
+  });
 
 export const submitFeedback = async (req: Request, res: Response) =>
   res.status(201).json({ status: "success", data: await service.submitFeedback(req.body) });

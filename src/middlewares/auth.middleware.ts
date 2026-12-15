@@ -3,7 +3,7 @@ import jwt, { JwtPayload } from "jsonwebtoken";
 import { StaffRole } from "../types/auth.types";
 
 function isStaffRole(role: unknown): role is StaffRole {
-  return role === "admin" || role === "kitchen" || role === "bar" || role === "shisha";
+  return role === "admin" || role === "captain" || role === "kitchen" || role === "bar" || role === "shisha";
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {

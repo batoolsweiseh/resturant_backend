@@ -16,5 +16,11 @@ router.patch(
   validate(updateOrderStatusSchema),
   controller.updateOrderStatus
 );
+router.patch(
+  "/:id/approve",
+  requireAuth,
+  allowRoles("captain"),
+  controller.approveOrder
+);
 
 export default router;

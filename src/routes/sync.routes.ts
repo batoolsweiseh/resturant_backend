@@ -27,6 +27,7 @@ const syncBodySchema = z.discriminatedUnion("action", [
     status: z.enum(["new", "preparing", "ready"]),
     station: z.enum(["kitchen", "bar", "shisha"]).optional(),
   }),
+  z.object({ action: z.literal("approveOrder"), orderId: z.string().uuid() }),
   z.object({ action: z.literal("submitFeedback"), input: feedbackSchema }),
   z.object({ action: z.literal("resolveFeedback"), feedbackId: z.string().uuid(), resolved: z.boolean() }),
   z.object({
@@ -48,7 +49,8 @@ function canPerformAction(
   if (role === "admin") return true;
   if (action === "setMenu" || action === "setTables" || action === "resolveFeedback") return false;
   if (action === "completeCharcoal") return role === "shisha";
-  if (action === "updateOrderStatus") return true;
+  if (action === "approveOrder") return role === "captain";
+  if (action === "updateOrderStatus") return role === "kitchen" || role === "bar" || role === "shisha";
   return false;
 }
 
@@ -62,7 +64,7 @@ async function getSnapshot(req: Request, res: Response): Promise<void> {
 
 async function performAction(req: Request, res: Response): Promise<void> {
   const body = syncBodySchema.parse(req.body);
-  const protectedAction = ["setMenu", "setTables", "resolveFeedback", "completeCharcoal", "updateOrderStatus"]
+  const protectedAction = ["setMenu", "setTables", "resolveFeedback", "completeCharcoal", "updateOrderStatus", "approveOrder"]
     .includes(body.action);
   if (protectedAction && !canPerformAction(req.role, body.action)) {
     res.status(req.role ? 403 : 401).json({
@@ -91,6 +93,9 @@ async function performAction(req: Request, res: Response): Promise<void> {
       body.station,
       req as Request & { role: "admin" | Station }
     );
+    res.json({ order, store: await service.getSyncSnapshot("staff", undefined, req.role) });
+  } else if (body.action === "approveOrder") {
+    const order = await service.approveOrder(body.orderId);
     res.json({ order, store: await service.getSyncSnapshot("staff", undefined, req.role) });
   } else if (body.action === "submitFeedback") {
     const feedback = await service.submitFeedback(body.input);
@@ -140,6 +145,7 @@ router.post("/", (req, res, next) => {
     "resolveFeedback",
     "completeCharcoal",
     "updateOrderStatus",
+    "approveOrder",
   ].includes(action);
   if (protectedAction) requireAuth(req, res, () => void handler());
   else void handler();

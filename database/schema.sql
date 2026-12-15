@@ -37,6 +37,7 @@ create table if not exists public.orders (
   total_price numeric(12, 2) not null check (total_price >= 0),
   status text not null default 'new' check (status in ('new', 'preparing', 'ready')),
   station_statuses jsonb not null default '{}'::jsonb,
+  approval_status text not null default 'pending' check (approval_status in ('pending', 'approved')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -86,7 +87,7 @@ create table if not exists public.restaurant_staff (
   name text not null,
   email text not null,
   password_hash text not null,
-  role text not null check (role in ('admin', 'kitchen', 'bar', 'shisha')),
+  role text not null check (role in ('admin', 'captain', 'kitchen', 'bar', 'shisha')),
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -103,6 +104,17 @@ create index if not exists feedback_created_idx
   on public.feedback(created_at desc);
 create index if not exists charcoal_requests_created_idx
   on public.charcoal_requests(created_at desc);
+
+alter table public.orders
+  add column if not exists approval_status text not null default 'pending'
+  check (approval_status in ('pending', 'approved'));
+update public.orders set approval_status = 'approved' where approval_status = 'pending';
+
+alter table public.restaurant_staff
+  drop constraint if exists restaurant_staff_role_check;
+alter table public.restaurant_staff
+  add constraint restaurant_staff_role_check
+  check (role in ('admin', 'captain', 'kitchen', 'bar', 'shisha'));
 
 create or replace function public.set_updated_at()
 returns trigger

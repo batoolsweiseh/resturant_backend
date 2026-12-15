@@ -2,6 +2,7 @@ import { PoolClient, QueryResultRow } from "pg";
 import { query, withTransaction } from "../config/database";
 import { StaffRole } from "../types/auth.types";
 import {
+  ApprovalStatus,
   CharcoalInput,
   CharcoalRecord,
   ConfirmOrderInput,
@@ -58,6 +59,7 @@ interface OrderRow extends QueryResultRow {
   total_price: number | string;
   status: OrderStatus;
   station_statuses: Partial<Record<Station, OrderStatus>> | null;
+  approval_status: ApprovalStatus;
   created_at: string | Date;
   updated_at: string | Date;
 }
@@ -125,6 +127,7 @@ function mapOrder(row: OrderRow): RestaurantOrder {
     totalPrice: Number(row.total_price),
     status: row.status,
     stationStatuses: row.station_statuses ?? {},
+    approvalStatus: row.approval_status ?? "pending",
     createdAt: isoDate(row.created_at),
     updatedAt: isoDate(row.updated_at),
   };
@@ -396,10 +399,10 @@ export async function createOrder(input: ConfirmOrderInput): Promise<RestaurantO
       0
     );
     const inserted = await client.query<OrderRow>(
-      `INSERT INTO orders (table_code, notes, total_price, status, station_statuses)
-       VALUES ($1, $2, $3, 'new', $4)
+      `INSERT INTO orders (table_code, notes, total_price, status, station_statuses, approval_status)
+       VALUES ($1, $2, $3, 'new', $4, 'pending')
        RETURNING id, order_number, table_code, notes, total_price, status,
-         station_statuses, created_at, updated_at`,
+         station_statuses, approval_status, created_at, updated_at`,
       [
         input.tableCode,
         input.notes?.trim() || null,
@@ -426,7 +429,7 @@ export async function createOrder(input: ConfirmOrderInput): Promise<RestaurantO
 
 export async function getOrders(station?: Station): Promise<RestaurantOrder[]> {
   const rows = await loadOrders("SELECT * FROM orders ORDER BY created_at DESC");
-  const orders = rows.map(mapOrder);
+  const orders = rows.map(mapOrder).filter((order) => order.approvalStatus === "approved");
   if (!station) return orders;
   return orders
     .filter((order) => order.items.some((item) => item.station === station))
@@ -448,6 +451,32 @@ export async function getLatestOrderForTable(
   tableCode: string
 ): Promise<RestaurantOrder | null> {
   return (await getOrdersForTable(tableCode))[0] ?? null;
+}
+
+export async function getOrdersForCaptain(): Promise<RestaurantOrder[]> {
+  const rows = await loadOrders(
+    "SELECT * FROM orders WHERE approval_status = 'pending' ORDER BY created_at DESC"
+  );
+  return rows.map(mapOrder);
+}
+
+export async function approveOrder(id: string): Promise<RestaurantOrder> {
+  return withTransaction(async (client) => {
+    const updated = await client.query<OrderRow>(
+      `UPDATE orders
+       SET approval_status = 'approved', updated_at = now()
+       WHERE id = $1
+       RETURNING id, order_number, table_code, notes, total_price, status,
+         station_statuses, approval_status, created_at, updated_at`,
+      [id]
+    );
+    if (!updated.rows[0]) throw httpError("الطلب غير موجود", 404);
+    return mapOrder({ ...updated.rows[0], items: (await loadOrders(
+      "SELECT * FROM orders WHERE id = $1",
+      [id],
+      client
+    ))[0]?.items });
+  });
 }
 
 export async function getOrderById(id: string): Promise<RestaurantOrder | null> {
@@ -737,7 +766,9 @@ export async function getSyncSnapshot(
     listMenu(),
     listTables(),
     scope === "staff"
-      ? getOrders(staffRole === "admin" ? undefined : staffRole as Station | undefined)
+      ? staffRole === "captain"
+        ? getOrdersForCaptain()
+        : getOrders(staffRole === "admin" ? undefined : staffRole as Station | undefined)
       : tableCode ? getOrdersForTable(tableCode) : Promise.resolve([]),
     scope === "staff" && staffRole === "admin"
       ? listFeedback()

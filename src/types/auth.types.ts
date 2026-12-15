@@ -1,4 +1,4 @@
-export type StaffRole = "admin" | "kitchen" | "bar" | "shisha";
+export type StaffRole = "admin" | "captain" | "kitchen" | "bar" | "shisha";
 
 export interface AuthenticatedStaff {
   userId: string;
