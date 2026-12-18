@@ -41,6 +41,9 @@ export function getPool(): Pool {
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
   });
+  pool.on("error", (error) => {
+    console.error("Unexpected idle PostgreSQL client error:", error);
+  });
   return pool;
 }
 
