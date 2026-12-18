@@ -30,6 +30,19 @@ tables, orders, staff, customer feedback, and charcoal-service requests in Neon 
    its `/api/sync` and staff-auth requests through Next.js, keeping the JWT in
    an HttpOnly cookie.
 
+## Deploy to Render
+
+The included `render.yaml` defines the web service. In the Render dashboard,
+use **New > Blueprint** and select this repository. Set these private environment
+values after the service is created:
+
+- `DATABASE_URL`: the Neon pooled PostgreSQL connection string
+- `FRONTEND_URL`: the deployed frontend origin, for example
+  `https://your-frontend.vercel.app`
+
+Render will run `npm ci && npm run build` and start the API with `npm start`.
+The service health check is `GET /api/v1/health`.
+
 ## API overview
 
 All routes are under `/api/v1`:
